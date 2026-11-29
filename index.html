@@ -3448,19 +3448,22 @@ async function loadDriverExpiryAlerts(){
  if(!box||!badge)return;
  const revision=sessionRevision,request=++driverExpiryRequest;
  box.textContent='';badge.hidden=true;
- if(IS_FLETYA_PRODUCTION_HOST||logoutPending)return;
+ if(IS_FLETYA_PRODUCTION_HOST||logoutPending||activeSessionRole!=='admin')return;
  box.textContent='Consultando vigencias…';
  const {data,error}=await supabaseClient.rpc('admin_driver_expiry_alerts_v1');
- if(revision!==sessionRevision||request!==driverExpiryRequest||logoutPending)return;
+ if(revision!==sessionRevision||request!==driverExpiryRequest||logoutPending||activeSessionRole!=='admin')return;
  box.textContent='';
- if(error){box.textContent='No se pudieron consultar las alertas documentales.';return;}
+ if(error||!Array.isArray(data)){box.textContent='No se pudieron consultar las alertas documentales.';return;}
  const labels={license:'Licencia de conducir',registration:'Tarjeta de circulación',mobility_permit:'Permiso de movilidad',portrait:'Fotografía personal',vehicle:'Fotografía del vehículo'};
  const rows=(Array.isArray(data)?data:[]).flatMap(p=>(p.documents||[]).map(d=>({...d,name:p.full_name||'Fletero'}))).sort((a,b)=>a.days_remaining-b.days_remaining);
  const expired=rows.filter(d=>d.days_remaining<0).length,urgent=rows.filter(d=>d.days_remaining>=0&&d.days_remaining<=7).length;
  const heading=document.createElement('h3');heading.textContent='Alertas documentales';box.append(heading);
  const summary=document.createElement('p');summary.textContent=rows.length?expired+' vencidos · '+urgent+' vencen en 7 días o menos · '+(rows.length-expired-urgent)+' vencen en 8 a 30 días':'No hay vencimientos registrados en los próximos 30 días.';box.append(summary);
- badge.hidden=!rows.length;badge.textContent=rows.length?' ('+rows.length+')':'';
- for(const d of rows){const item=document.createElement('div');item.className='card';item.style.borderInlineStart='4px solid '+(d.days_remaining<=7?'#dc2626':'#d97706');const title=document.createElement('strong');title.textContent=d.name+' · '+(labels[d.document_type]||d.document_type);const line=document.createElement('p');line.textContent=(d.days_remaining<0?'Vencido hace '+Math.abs(d.days_remaining)+' día(s)':d.days_remaining===0?'Vence hoy':'Vence en '+d.days_remaining+' día(s)')+' · '+d.expires_on;item.append(title,line);box.append(item);}
+ badge.hidden=!rows.length;badge.textContent=rows.length?' ('+rows.length+')':'';badge.style.color=expired||urgent?'#dc2626':'#b45309';badge.style.fontWeight='700';
+ const filters=document.createElement('div');filters.className='row';const results=document.createElement('div');box.append(filters,results);
+ function render(filter){results.replaceChildren();const selected=rows.filter(d=>filter==='all'||(filter==='expired'&&d.days_remaining<0)||(filter==='urgent'&&d.days_remaining>=0&&d.days_remaining<=7)||(filter==='soon'&&d.days_remaining>7));if(!selected.length)results.textContent='No hay documentos en esta categoría.';for(const d of selected){
+ const item=document.createElement('div');item.className='card';item.style.borderInlineStart='4px solid '+(d.days_remaining<=7?'#dc2626':'#d97706');const title=document.createElement('strong');title.textContent=d.name+' · '+(labels[d.document_type]||d.document_type);const line=document.createElement('p');line.textContent=(d.days_remaining<0?'Vencido hace '+Math.abs(d.days_remaining)+' día(s)':d.days_remaining===0?'Vence hoy':'Vence en '+d.days_remaining+' día(s)')+' · '+d.expires_on;item.append(title,line);results.append(item);}}
+ for(const [key,label] of [['all','Todos'],['expired','Vencidos'],['urgent','0–7 días'],['soon','8–30 días']]){const b=document.createElement('button');b.type='button';b.className='btn light';b.textContent=label;b.onclick=()=>{for(const x of filters.querySelectorAll('button'))x.setAttribute('aria-pressed',String(x===b));render(key);};b.setAttribute('aria-pressed',String(key==='all'));filters.append(b);}render('all');
 }
 async function loadDriverApplications(registered=false,page=0){
  const revision=sessionRevision,box=document.getElementById(registered?'registeredDriverDocuments':'driverApplications');box.textContent='Consultando…';
