@@ -16,6 +16,7 @@ import java.util.concurrent.*;
 final class PushManager {
     private static final String CHANNEL = "new_service_offers_v1";
     private static final String CASH_CHANNEL = "cash_issue_events_v1";
+    private static final String DOCUMENT_CHANNEL = "driver_documents_v1";
     private static final String TAG = "fletya_offers";
     private static final ExecutorService worker = Executors.newSingleThreadExecutor();
     private static volatile String report = "Conectando avisos…";
@@ -66,6 +67,9 @@ final class PushManager {
         cash.enableVibration(true);
         cash.setLockscreenVisibility(Notification.VISIBILITY_PRIVATE);
         manager.createNotificationChannel(cash);
+        NotificationChannel documents = new NotificationChannel(DOCUMENT_CHANNEL, "Vigencia de documentos", NotificationManager.IMPORTANCE_HIGH);
+        documents.setLockscreenVisibility(Notification.VISIBILITY_PRIVATE);
+        manager.createNotificationChannel(documents);
         SharedPreferences prefs = prefs(context);
         String installation = prefs.getString("installation", "");
         if (installation.isEmpty()) {
@@ -127,22 +131,28 @@ final class PushManager {
         while (seen.size() > 100) seen.remove(seen.iterator().next());
         prefs.edit().putStringSet("seen", seen).commit();
         NotificationManager manager = context.getSystemService(NotificationManager.class);
+        boolean isDocument = "driver_document_expiry".equals(data.get("type"));
+        if (isDocument && !"PRUEBAS".equals(BuildConfig.ENVIRONMENT)) return;
         boolean isCash = !"new_service".equals(data.get("type"));
         boolean isAdjustment = "sandbox_refund_adjustment_resolved".equals(data.get("type"));
         boolean isRecovery = "sandbox_refund_recovery_confirmed".equals(data.get("type"));
         boolean isSettlement = "cash_commission_settled".equals(data.get("type")) || isAdjustment || isRecovery;
-        String selectedChannel = isCash ? CASH_CHANNEL : CHANNEL;
+        String selectedChannel = isDocument ? DOCUMENT_CHANNEL : isCash ? CASH_CHANNEL : CHANNEL;
+        if (isDocument && manager.getNotificationChannel(DOCUMENT_CHANNEL) == null) { NotificationChannel documents = new NotificationChannel(DOCUMENT_CHANNEL, "Vigencia de documentos", NotificationManager.IMPORTANCE_HIGH); documents.setLockscreenVisibility(Notification.VISIBILITY_PRIVATE); manager.createNotificationChannel(documents); }
         if (manager.getNotificationChannel(selectedChannel) == null) return;
         Intent intent = new Intent(context, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent open = PendingIntent.getActivity(context, 77, intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        String documentMessage = data.get("document_message");
+        if (documentMessage == null || documentMessage.isBlank()) documentMessage = "Revisa la vigencia de tus documentos en FLETYA.";
         String settlementMessage = data.get("settlement_message");
         if (settlementMessage == null || settlementMessage.trim().isEmpty()) settlementMessage = "Tu corte semanal fue liquidado. Consulta el detalle en FLETYA.";
         Notification.Builder builder = new Notification.Builder(context, selectedChannel).setSmallIcon(R.drawable.ic_truck)
-            .setContentTitle(isSettlement ? (isAdjustment ? "Ajuste financiero resuelto" : isRecovery ? "Reintegro confirmado" : "Comisiones liquidadas") : isCash ? ("cash_issue_payment_required".equals(data.get("type")) ? "Pago pendiente de un servicio" : "Pago recuperado") : "Nueva solicitud de flete")
-            .setContentText(isSettlement ? settlementMessage : isCash ? "Abre FLETYA para consultar el reporte de pago." : "Abre FLETYA para consultar la disponibilidad.")
+            .setContentTitle(isDocument ? "Aviso de documentación" : isSettlement ? (isAdjustment ? "Ajuste financiero resuelto" : isRecovery ? "Reintegro confirmado" : "Comisiones liquidadas") : isCash ? ("cash_issue_payment_required".equals(data.get("type")) ? "Pago pendiente de un servicio" : "Pago recuperado") : "Nueva solicitud de flete")
+            .setContentText(isDocument ? documentMessage : isSettlement ? settlementMessage : isCash ? "Abre FLETYA para consultar el reporte de pago." : "Abre FLETYA para consultar la disponibilidad.")
             .setContentIntent(open).setAutoCancel(true).setCategory(Notification.CATEGORY_RECOMMENDATION)
             .setVisibility(Notification.VISIBILITY_PRIVATE);
-        if (isSettlement) builder.setStyle(new Notification.BigTextStyle().bigText(settlementMessage));
+        if (isDocument) builder.setStyle(new Notification.BigTextStyle().bigText(documentMessage));
+        else if (isSettlement) builder.setStyle(new Notification.BigTextStyle().bigText(settlementMessage));
         Notification notification = builder.build();
         if (Build.VERSION.SDK_INT < 33 || context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
             manager.notify(TAG, id.hashCode(), notification);
