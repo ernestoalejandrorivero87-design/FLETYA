@@ -258,6 +258,15 @@ public final class MainActivity extends Activity {
                 int q=quantity.getText().toString().trim().isEmpty()?0:Integer.parseInt(quantity.getText().toString().trim()),p=Integer.parseInt(pickupLevel.getText().toString()),d=Integer.parseInt(dropoffLevel.getText().toString());double w=weight.getText().toString().trim().isEmpty()?0:Double.parseDouble(weight.getText().toString().trim());
                 if(q<0||p<0||d<0||!Double.isFinite(w)||w<0||w>3500){result.setText("Revisa cantidad, niveles y peso. La capacidad real depende del vehículo verificado.");return;}
                 result.setText(category.getSelectedItem()+"\nCarga: "+description.getText().toString().trim()+(q>0?"\nCantidad: "+q:"")+(w>0?"\nPeso: "+w+" kg":"")+(dimensions.getText().toString().trim().isEmpty()?"":"\nDimensiones: "+dimensions.getText().toString().trim())+"\n"+vehicle.getSelectedItem()+" · "+helpers.getSelectedItem()+"\nRecogida: nivel "+p+" · "+(p==0?"Sin suplemento":pickupElevator.isChecked()?"Elevador":"Escaleras")+"\nEntrega: nivel "+d+" · "+(d==0?"Sin suplemento":dropoffElevator.isChecked()?"Elevador":"Escaleras")+"\n"+(fragile.isChecked()?"Carga frágil\n":"")+(access.getText().toString().trim().isEmpty()?"":"Observaciones: "+access.getText().toString().trim()+"\n")+"Vista previa: sin pedido ni cobro.");
+                final String declaredCargo=description.getText().toString().trim()
+                    +(q>0?"\nCantidad: "+q:"")
+                    +(w>0?"\nPeso declarado: "+w+" kg":"")
+                    +(dimensions.getText().toString().trim().isEmpty()?"":"\nDimensiones: "+dimensions.getText().toString().trim())
+                    +"\nRecogida: nivel "+p+" · "+(p==0?"Planta baja":pickupElevator.isChecked()?"Elevador":"Escaleras")
+                    +"\nEntrega: nivel "+d+" · "+(d==0?"Planta baja":dropoffElevator.isChecked()?"Elevador":"Escaleras")
+                    +(fragile.isChecked()?"\nCarga frágil":"")
+                    +(access.getText().toString().trim().isEmpty()?"":"\nObservaciones: "+access.getText().toString().trim());
+                if(declaredCargo.length()>1500){result.setText("Reduce la descripción y observaciones de la carga a un máximo de 1500 caracteres en total.");return;}
                 final String summary=result.getText().toString();
                 final String cat=new String[]{"","Paquetería","Mudanza","Materiales"}[category.getSelectedItemPosition()];
                 final String start=routeInput(originField),end=routeInput(destField);
@@ -289,7 +298,7 @@ public final class MainActivity extends Activity {
                     if(price.optBoolean("available") && price.has("saved_quote_id")) {
                         final String savedQuote=price.getString("saved_quote_id");
                         final String requestId=UUID.randomUUID().toString();
-                        final String quotedDescription=description.getText().toString().trim();
+                        final String quotedDescription=declaredCargo;
                         final String quotedSummary=summary;
                         final android.widget.RadioGroup methods=new android.widget.RadioGroup(appearance.context());
                         methods.setOrientation(LinearLayout.VERTICAL);
