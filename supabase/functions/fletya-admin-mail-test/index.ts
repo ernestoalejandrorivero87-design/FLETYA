@@ -1,5 +1,7 @@
 Deno.serve(async (req) => {
- const reply=(status:number,body:unknown)=>Response.json(body,{status});
+ const cors={"Access-Control-Allow-Origin":"https://fletya-git-codex-pruebas-consolidacion-fletya.vercel.app","Access-Control-Allow-Headers":"authorization, apikey, x-client-info, content-type","Access-Control-Allow-Methods":"POST, OPTIONS"};
+ if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
+ const reply=(status:number,body:unknown)=>Response.json(body,{status,headers:cors});
  if(req.method!=="POST")return reply(405,{error:"method"});
  const token=req.headers.get("Authorization");
  if(!token?.startsWith("Bearer "))return reply(401,{error:"unauthorized"});
