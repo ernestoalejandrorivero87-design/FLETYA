@@ -42,6 +42,11 @@ public final class MainActivity extends Activity {
         setTheme(appearance.theme());
         super.onCreate(state);
         appearance.applyWindow();
+        if ("PRUEBAS".equals(BuildConfig.ENVIRONMENT)) {
+            java.io.File dir=new java.io.File(getCacheDir(),"document-capture");
+            java.io.File[] stale=dir.listFiles();
+            if(stale!=null)for(java.io.File f:stale)if(f.isFile())f.delete();
+        }
         api = ((DriverApplication) getApplication()).api();
         if (api.signedIn()) { screen = "home"; shell(); }
         else loginScreen();
@@ -742,6 +747,7 @@ public final class MainActivity extends Activity {
             ImageView image=new ImageView(appearance.context());image.setImageBitmap(preview);image.setAdjustViewBounds(true);image.setMaxHeight(dp(420));
             new AlertDialog.Builder(appearance.context()).setTitle("Comprueba que la fotografía sea legible").setView(image)
                 .setPositiveButton("Enviar",(d,w)->{
+                    if(busy||!api.signedIn()||!api.userId().equals(owner)){clearCapture();return;}
                     java.io.File file=captureFile;captureFile=null;captureUri=null;
                     task(()->{try{if(!api.userId().equals(owner))throw new SecurityException();api.uploadDocument(kind,"image/jpeg",java.nio.file.Files.readAllBytes(file.toPath()),expiry,new HttpTransport());return api.myDocuments();}finally{file.delete();}},docs->{renderDocuments(docs);message.setText("Fotografía enviada a revisión.");});
                 }).setNeutralButton("Repetir",(d,w)->{clearCapture();captureDocument(kind,expiry);})
