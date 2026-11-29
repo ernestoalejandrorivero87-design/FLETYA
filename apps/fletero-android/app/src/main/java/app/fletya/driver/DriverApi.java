@@ -138,7 +138,7 @@ public final class DriverApi {
     }
     public synchronized String uploadDocument(String type, String mime, byte[] data, String expires, DocumentTransport uploader) throws Exception {
         if (!"PRUEBAS".equals(BuildConfig.ENVIRONMENT)) throw new Failure(403, "Módulo disponible solo en pruebas.");
-        if (!java.util.Set.of("portrait","license","vehicle","registration","mobility_permit").contains(type))
+        if (!java.util.Set.of("portrait","license","license_back","vehicle","registration","mobility_permit").contains(type))
             throw new Failure(400,"Tipo de documento no válido.");
         String extension = switch (mime) {
             case "image/jpeg" -> "jpg";
