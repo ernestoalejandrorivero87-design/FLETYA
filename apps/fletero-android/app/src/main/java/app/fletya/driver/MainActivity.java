@@ -740,6 +740,25 @@ public final class MainActivity extends Activity {
             options.inJustDecodeBounds=false;
             android.graphics.Bitmap preview=android.graphics.BitmapFactory.decodeFile(captureFile.getPath(),options);
             if(preview==null){clearCapture();message.setText("No se pudo leer la fotografía.");return;}
+            try {
+                android.media.ExifInterface exif=new android.media.ExifInterface(captureFile.getPath());
+                int orientation=exif.getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION,1);
+                android.graphics.Matrix matrix=new android.graphics.Matrix();
+                switch(orientation){
+                    case 2: matrix.setScale(-1,1); break;
+                    case 3: matrix.setRotate(180); break;
+                    case 4: matrix.setScale(1,-1); break;
+                    case 5: matrix.setRotate(90); matrix.postScale(-1,1); break;
+                    case 6: matrix.setRotate(90); break;
+                    case 7: matrix.setRotate(-90); matrix.postScale(-1,1); break;
+                    case 8: matrix.setRotate(-90); break;
+                    default: break;
+                }
+                if(!matrix.isIdentity()){
+                    android.graphics.Bitmap corrected=android.graphics.Bitmap.createBitmap(preview,0,0,preview.getWidth(),preview.getHeight(),matrix,true);
+                    if(corrected!=preview){preview.recycle();preview=corrected;}
+                }
+            }catch(java.io.IOException ignored){}
             ImageView image=new ImageView(appearance.context());image.setImageBitmap(preview);image.setAdjustViewBounds(true);image.setMaxHeight(dp(420));
             new AlertDialog.Builder(appearance.context()).setTitle("Comprueba que la fotografía sea legible").setView(image)
                 .setPositiveButton("Enviar",(d,w)->{
