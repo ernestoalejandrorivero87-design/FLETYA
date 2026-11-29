@@ -141,7 +141,8 @@ final class PushManager {
         if (isDocument && manager.getNotificationChannel(DOCUMENT_CHANNEL) == null) { NotificationChannel documents = new NotificationChannel(DOCUMENT_CHANNEL, "Vigencia de documentos", NotificationManager.IMPORTANCE_HIGH); documents.setLockscreenVisibility(Notification.VISIBILITY_PRIVATE); manager.createNotificationChannel(documents); }
         if (manager.getNotificationChannel(selectedChannel) == null) return;
         Intent intent = new Intent(context, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-        PendingIntent open = PendingIntent.getActivity(context, 77, intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        if (isDocument) intent.putExtra("open_documents_for", api.userId());
+        PendingIntent open = PendingIntent.getActivity(context, isDocument ? 78 : 77, intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         String documentMessage = data.get("document_message");
         if (documentMessage == null || documentMessage.isBlank()) documentMessage = "Revisa la vigencia de tus documentos en FLETYA.";
         String settlementMessage = data.get("settlement_message");
