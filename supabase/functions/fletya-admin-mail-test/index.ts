@@ -1,0 +1,22 @@
+Deno.serve(async (req) => {
+ const reply=(status:number,body:unknown)=>Response.json(body,{status});
+ if(req.method!=="POST")return reply(405,{error:"method"});
+ const token=req.headers.get("Authorization");
+ if(!token?.startsWith("Bearer "))return reply(401,{error:"unauthorized"});
+ const url=Deno.env.get("SUPABASE_URL")!, anon=Deno.env.get("SUPABASE_ANON_KEY")!;
+ if(!url.includes("ccdtpwvalqznasstnqxj.supabase.co"))return reply(403,{error:"environment"});
+ const headers={Authorization:token,apikey:anon};
+ const auth=await fetch(url+"/auth/v1/user",{headers});
+ if(!auth.ok)return reply(401,{error:"unauthorized"});
+ const user=await auth.json();
+ if(user.email!=="ernestoalejandroriveromoreno@gmail.com")return reply(403,{error:"forbidden"});
+ const profile=await fetch(url+"/rest/v1/profiles?id=eq."+encodeURIComponent(user.id)+"&select=role",{headers});
+ if(!profile.ok)return reply(403,{error:"forbidden"});
+ const rows=await profile.json();
+ if(rows.length!==1||rows[0].role!=="admin")return reply(403,{error:"forbidden"});
+ const key=Deno.env.get("RESEND_API_KEY");
+ if(!key)return reply(503,{error:"mail_not_configured"});
+ const sent=await fetch("https://api.resend.com/emails",{method:"POST",headers:{Authorization:"Bearer "+key,"Content-Type":"application/json","Idempotency-Key":"fletya-pruebas-document-mail-test-v1"},body:JSON.stringify({from:"FLETYA PRUEBAS <onboarding@resend.dev>",to:["ernestoalejandroriveromoreno@gmail.com"],subject:"FLETYA | Prueba de correo administrativo",text:"Conexión de prueba de FLETYA con Resend. No contiene datos de fleteros."})});
+ if(!sent.ok)return reply(502,{error:"mail_provider_rejected",provider_status:sent.status});
+ return reply(200,{accepted:true});
+});
