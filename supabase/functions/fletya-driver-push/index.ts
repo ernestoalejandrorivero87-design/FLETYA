@@ -1,14 +1,17 @@
 // Server-only FCM HTTP v1 sender. No credentials, token values or payloads are logged.
 type Device = { installation_id: string; token: string; registration_nonce: string };
-type Offer = { notification_id: string; user_id: string; job_id: string; event_type?: string; message?: string | null; attempt: number; devices: Device[] };
+type Offer = { notification_id: string; user_id: string; job_id: string | null; event_type?: string; message?: string | null; attempt: number; devices: Device[] };
 type ServiceAccount = { project_id: string; client_email: string; private_key: string };
 type Runtime = { env: (name: string) => string | undefined; fetch: typeof fetch; now: () => number; crypto: Crypto };
 
 export function fcmMessage(offer: Offer, device: Device) {
+  if (offer.event_type === 'driver_document_expiry' && offer.job_id === null) {
+    return { message: { token: device.token, data: { type: 'driver_document_expiry', notification_id: offer.notification_id, user_id: offer.user_id, registration_nonce: device.registration_nonce, document_message: offer.message ?? 'Revisa la vigencia de tus documentos.' }, android: { priority: 'HIGH', ttl: '600s', restricted_package_name: 'app.fletya.driver.pruebas' } } };
+  }
   return { message: {
     token: device.token,
     data: { type: offer.event_type === 'cash_issue_payment_required' || offer.event_type === 'cash_issue_paid' || (['cash_commission_settled','sandbox_refund_adjustment_resolved','sandbox_refund_recovery_confirmed'].includes(offer.event_type ?? '')) ? offer.event_type : 'new_service', notification_id: offer.notification_id, user_id: offer.user_id,
-      job_id: offer.job_id, registration_nonce: device.registration_nonce, ...((['cash_commission_settled','sandbox_refund_adjustment_resolved','sandbox_refund_recovery_confirmed'].includes(offer.event_type ?? '')) && offer.message ? { settlement_message: offer.message } : {}) },
+      job_id: offer.job_id ?? '', registration_nonce: device.registration_nonce, ...((['cash_commission_settled','sandbox_refund_adjustment_resolved','sandbox_refund_recovery_confirmed'].includes(offer.event_type ?? '')) && offer.message ? { settlement_message: offer.message } : {}) },
     android: { priority: 'HIGH', ttl: (offer.event_type?.startsWith('cash_issue_') || (['cash_commission_settled','sandbox_refund_adjustment_resolved','sandbox_refund_recovery_confirmed'].includes(offer.event_type ?? ''))) ? '600s' : '120s', collapse_key: (offer.event_type?.startsWith('cash_issue_') || (['cash_commission_settled','sandbox_refund_adjustment_resolved','sandbox_refund_recovery_confirmed'].includes(offer.event_type ?? ''))) ? 'financial_' + offer.event_type + '_' + offer.job_id : offer.job_id, restricted_package_name: 'app.fletya.driver.pruebas' },
   } }; // Data-only: app validates current local user + login nonce before showing a notification.
 }
