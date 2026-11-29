@@ -781,6 +781,26 @@ public final class MainActivity extends Activity {
         task(()->{
             String mime=getContentResolver().getType(uri);
             if(mime==null||!java.util.Set.of("image/jpeg","image/png","application/pdf").contains(mime))throw new DriverApi.Failure(400,"Selecciona JPG, PNG o PDF.");
+            if(mime.startsWith("image/")){
+                android.graphics.ImageDecoder.Source source=android.graphics.ImageDecoder.createSource(getContentResolver(),uri);
+                android.graphics.Bitmap bitmap=android.graphics.ImageDecoder.decodeBitmap(source,(decoder,info,src)->{
+                    decoder.setAllocator(android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE);
+                    int w=info.getSize().getWidth(),h=info.getSize().getHeight();
+                    double scale=Math.min(1.0,3000.0/Math.max(w,h));
+                    decoder.setTargetSize(Math.max(1,(int)(w*scale)),Math.max(1,(int)(h*scale)));
+                });
+                try(java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()){
+                    int quality=92;
+                    do{
+                        out.reset();
+                        if(!bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG,quality,out))throw new DriverApi.Failure(400,"No se pudo preparar la fotografía.");
+                        quality-=10;
+                    }while(out.size()>10485760&&quality>=62);
+                    if(out.size()>10485760)throw new DriverApi.Failure(400,"No se pudo reducir la fotografía a 10 MB.");
+                    api.uploadDocument(kind,"image/jpeg",out.toByteArray(),expiry,new HttpTransport());
+                }finally{bitmap.recycle();}
+                return api.myDocuments();
+            }
             try(java.io.InputStream in=getContentResolver().openInputStream(uri);java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()){
                 if(in==null)throw new DriverApi.Failure(400,"No se pudo abrir el archivo.");
                 byte[] buffer=new byte[8192];int n;
