@@ -3519,11 +3519,19 @@ async function loadDriverApplications(registered=false,page=0){
         const {data:link,error}=await supabaseClient.storage.from('driver-documents').createSignedUrl(d.object_path,60);
         if(error||!link?.signedUrl||revision!==sessionRevision||logoutPending){tab.close();toast('No se pudo abrir el documento.');return;}tab.location.replace(link.signedUrl);
       };row.append(view);
+      let expiryInput=null;
+      if(d.review_state==='in_review'&&['license','registration','mobility_permit'].includes(d.document_type)){
+        const field=document.createElement('label');field.textContent='Fecha de vencimiento verificada en el documento';
+        expiryInput=document.createElement('input');expiryInput.type='date';expiryInput.min=today;expiryInput.required=true;field.append(expiryInput);row.append(field);
+      }
       if(d.review_state==='in_review')for(const approved of [true,false]){
         const action=document.createElement('button');action.className='btn light';action.textContent=approved?'Aprobar documento':'Rechazar documento';
         action.onclick=async()=>{if(revision!==sessionRevision||logoutPending)return;const note=approved?null:window.prompt('Motivo del rechazo (5 a 500 caracteres)');if(!approved&&(note===null||note.trim().length<5||note.length>500))return;
+          const requiresExpiry=['license','registration','mobility_permit'].includes(d.document_type);
+          const expiry=approved&&requiresExpiry?expiryInput.value:null;
+          if(approved&&requiresExpiry&&(!expiry||expiry<today)){toast('Registra la fecha de vencimiento verificada y vigente.');return;}
           if(approved&&!window.confirm('¿Confirmas que revisaste y validaste el archivo?'))return;
-          action.disabled=true;const {error}=await supabaseClient.rpc('review_driver_document_v1',{p_id:d.id,p_approved:approved,p_note:note});
+          action.disabled=true;const {error}=await supabaseClient.rpc('review_driver_document_v2',{p_id:d.id,p_approved:approved,p_note:note,p_expires:expiry});
           if(revision!==sessionRevision||logoutPending)return;if(error){toast('No se pudo registrar la revisión.');action.disabled=false;return;}await loadDriverApplications(registered,page);
         };row.append(action);
       }
