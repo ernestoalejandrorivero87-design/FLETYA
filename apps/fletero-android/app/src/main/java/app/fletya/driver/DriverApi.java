@@ -148,7 +148,7 @@ public final class DriverApi {
         };
         if (data == null || data.length == 0 || data.length > 10485760)
             throw new Failure(400,"El archivo debe pesar entre 1 byte y 10 MB.");
-        if (java.util.Set.of("license","registration","mobility_permit").contains(type)) {
+        if (expires != null && !expires.isBlank() && java.util.Set.of("license","registration","mobility_permit").contains(type)) {
             try {
                 if (java.time.LocalDate.parse(expires).isBefore(java.time.LocalDate.now(java.time.ZoneId.of("America/Cancun"))))
                     throw new IllegalArgumentException();
