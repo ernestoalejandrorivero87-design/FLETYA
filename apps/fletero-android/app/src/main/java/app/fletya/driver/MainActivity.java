@@ -675,7 +675,7 @@ public final class MainActivity extends Activity {
             if(d!=null&&!d.isNull("expires_on"))text(box,"Vigencia: "+d.optString("expires_on"),14,false);
             if(d!=null&&"rejected".equals(state)&&!d.isNull("review_note"))text(box,"Motivo: "+d.optString("review_note"),14,false);
             if(d!=null&&d.optBoolean("effective_approved",false)&&!"approved".equals(state))text(box,"Tu documento anterior continúa vigente"+(d.isNull("effective_expires_on")?".":" hasta "+d.optString("effective_expires_on")+"."),14,false);
-            if(d==null||!"in_review".equals(state))button(box,d==null?"Adjuntar archivo":"approved".equals(state)&&!expired?"Renovar documento":"Sustituir documento",()->chooseDocument(kind));
+            if(d==null||!"in_review".equals(state))button(box,d==null?"Añadir documento":"approved".equals(state)&&!expired?"Renovar documento":"Sustituir documento",()->chooseDocument(kind));
         }
         button(root,"Actualizar documentación",this::showDocuments);
         button(root,"Volver al inicio",()->{screen="home";refresh();},false);
@@ -685,11 +685,7 @@ public final class MainActivity extends Activity {
         try{return !d.isNull("expires_on")&&java.time.LocalDate.parse(d.optString("expires_on")).isBefore(java.time.LocalDate.now(java.time.ZoneId.of("America/Cancun")));}catch(Exception e){return true;}
     }
     private void chooseDocument(String kind){
-        if(java.util.Set.of("license","registration","mobility_permit").contains(kind)){
-            java.util.Calendar now=java.util.Calendar.getInstance();
-            DatePickerDialog picker=new DatePickerDialog(appearance.context(),(view,y,m,d)->launchDocument(kind,String.format(Locale.ROOT,"%04d-%02d-%02d",y,m+1,d)),now.get(java.util.Calendar.YEAR),now.get(java.util.Calendar.MONTH),now.get(java.util.Calendar.DAY_OF_MONTH));
-            picker.setTitle("Fecha de vencimiento");picker.getDatePicker().setMinDate(System.currentTimeMillis()-86400000L);picker.show();
-        }else launchDocument(kind,null);
+        launchDocument(kind,null);
     }
     private void launchDocument(String kind,String expiry){
         new AlertDialog.Builder(appearance.context()).setTitle("Añadir documento")
