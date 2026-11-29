@@ -3454,7 +3454,7 @@ async function loadDriverExpiryAlerts(){
  if(revision!==sessionRevision||request!==driverExpiryRequest||logoutPending||activeSessionRole!=='admin')return;
  box.textContent='';
  if(error||!Array.isArray(data)){box.textContent='No se pudieron consultar las alertas documentales.';return;}
- const labels={license:'Licencia de conducir',registration:'Tarjeta de circulación',mobility_permit:'Permiso de movilidad',portrait:'Fotografía personal',vehicle:'Fotografía del vehículo'};
+ const labels={license:'Licencia de conducir · Frente',license_back:'Licencia de conducir · Reverso',registration:'Tarjeta de circulación',mobility_permit:'Permiso de movilidad',portrait:'Fotografía personal',vehicle:'Fotografía del vehículo'};
  const rows=(Array.isArray(data)?data:[]).flatMap(p=>(p.documents||[]).map(d=>({...d,name:p.full_name||'Fletero'}))).sort((a,b)=>a.days_remaining-b.days_remaining);
  const expired=rows.filter(d=>d.days_remaining<0).length,urgent=rows.filter(d=>d.days_remaining>=0&&d.days_remaining<=7).length;
  const heading=document.createElement('h3');heading.textContent='Alertas documentales';box.append(heading);
@@ -3501,7 +3501,7 @@ async function loadDriverApplications(registered=false,page=0){
   const {data:docs,error:docsError}=await supabaseClient.rpc('admin_driver_documents_v1',{p_driver:profile.id});
   if(revision!==sessionRevision||logoutPending)return;
   docsBox.textContent='';
-  const kinds={portrait:'Fotografía personal',license:'Licencia de conducir',vehicle:'Fotografía del vehículo',registration:'Tarjeta de circulación',mobility_permit:'Permiso de movilidad'};
+  const kinds={portrait:'Fotografía personal',license:'Licencia de conducir · Frente',license_back:'Licencia de conducir · Reverso',vehicle:'Fotografía del vehículo',registration:'Tarjeta de circulación',mobility_permit:'Permiso de movilidad'};
   const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Cancun',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
   const current=Array.isArray(docs)?docs:[];
   const ready=!docsError&&Object.keys(kinds).slice(0,4).every(kind=>current.some(d=>d.document_type===kind&&d.review_state==='approved'&&(!d.expires_on||d.expires_on>=today)));
@@ -3547,7 +3547,7 @@ async function loadDriverDocumentHistory(driver,box,page){
  if(revision!==sessionRevision||logoutPending||!box.isConnected)return;
  box.textContent='';
  if(error||!Array.isArray(data)){box.textContent='No se pudo consultar el historial.';return;}
- const labels={portrait:'Fotografía personal',license:'Licencia de conducir',vehicle:'Fotografía del vehículo',registration:'Tarjeta de circulación',mobility_permit:'Permiso de movilidad'};
+ const labels={portrait:'Fotografía personal',license:'Licencia de conducir · Frente',license_back:'Licencia de conducir · Reverso',vehicle:'Fotografía del vehículo',registration:'Tarjeta de circulación',mobility_permit:'Permiso de movilidad'};
  const states={approved:'Aprobado',rejected:'Rechazado',in_review:'En revisión',pending:'Pendiente'};
  if(!data.length)box.textContent='Sin historial documental.';
  for(const d of data.slice(0,20)){
