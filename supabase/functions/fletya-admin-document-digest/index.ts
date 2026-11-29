@@ -2,7 +2,8 @@ Deno.serve(async(req)=>{
  const reply=(status:number,body:unknown)=>Response.json(body,{status});
  if(req.method!=="POST")return reply(405,{error:"method"});
  const service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
- if(!service||req.headers.get("Authorization")!=="Bearer "+service)return reply(403,{error:"forbidden"});
+ const hook=Deno.env.get("DOCUMENT_MAIL_HOOK_SECRET");
+ if(!service||!hook||hook.length<48||req.headers.get("x-document-mail-hook")!==hook)return reply(403,{error:"forbidden"});
  const url=Deno.env.get("SUPABASE_URL");
  if(url!=="https://ccdtpwvalqznasstnqxj.supabase.co")return reply(403,{error:"environment"});
  const res=await fetch(url+"/rest/v1/rpc/admin_document_mail_summary_v1",{method:"POST",headers:{apikey:service,Authorization:"Bearer "+service,"Content-Type":"application/json"},body:"{}"});
