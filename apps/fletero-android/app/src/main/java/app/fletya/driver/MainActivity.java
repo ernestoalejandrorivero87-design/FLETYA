@@ -650,7 +650,7 @@ public final class MainActivity extends Activity {
         java.util.Map<String,JSONObject> latest=new java.util.HashMap<>();
         for(int i=0;i<docs.length();i++){JSONObject d=docs.optJSONObject(i);if(d!=null)latest.put(d.optString("document_type"),d);}
         int approved=0;
-        for(int i=0;i<4;i++){JSONObject d=latest.get(kinds[i]);if(d!=null&&"approved".equals(d.optString("review_state"))&&!documentExpired(d))approved++;}
+        for(int i=0;i<4;i++){JSONObject d=latest.get(kinds[i]);if(d!=null&&d.optBoolean("effective_approved",false))approved++;}
         LinearLayout summary=card("Mi documentación");
         text(summary,approved+" de 4 documentos obligatorios aprobados",16,true);
         ProgressBar progress=new ProgressBar(appearance.context(),null,android.R.attr.progressBarStyleHorizontal);
@@ -664,7 +664,8 @@ public final class MainActivity extends Activity {
             text(box,expired?"Vencido":switch(state){case "approved"->"Aprobado";case "in_review"->"En revisión";case "rejected"->"Rechazado";default->"Sin adjuntar";},16,true);
             if(d!=null&&!d.isNull("expires_on"))text(box,"Vigencia: "+d.optString("expires_on"),14,false);
             if(d!=null&&"rejected".equals(state)&&!d.isNull("review_note"))text(box,"Motivo: "+d.optString("review_note"),14,false);
-            if(d==null||expired||"rejected".equals(state))button(box,d==null?"Adjuntar archivo":"Sustituir documento",()->chooseDocument(kind));
+            if(d!=null&&d.optBoolean("effective_approved",false)&&!"approved".equals(state))text(box,"Tu documento anterior continúa vigente"+(d.isNull("effective_expires_on")?".":" hasta "+d.optString("effective_expires_on")+"."),14,false);
+            if(d==null||!"in_review".equals(state))button(box,d==null?"Adjuntar archivo":"approved".equals(state)&&!expired?"Renovar documento":"Sustituir documento",()->chooseDocument(kind));
         }
         button(root,"Actualizar documentación",this::showDocuments);
         button(root,"Volver al inicio",()->{screen="home";refresh();},false);
