@@ -48,8 +48,23 @@ public final class MainActivity extends Activity {
     }
     @Override public void onResume() {
         super.onResume(); visible = true;
-        if (api.signedIn() && !"profile".equals(screen)) refresh();
+        if (!openDocumentNotice(getIntent()) && api.signedIn() && !"profile".equals(screen)) refresh();
         main.postDelayed(poll, 10_000);
+    }
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (visible) openDocumentNotice(intent);
+    }
+    private boolean openDocumentNotice(Intent intent) {
+        if (intent == null || !"PRUEBAS".equals(BuildConfig.ENVIRONMENT) || !api.signedIn() || busy) return false;
+        String owner = intent.getStringExtra("open_documents_for");
+        if (owner == null) return false;
+        intent.removeExtra("open_documents_for");
+        if (!owner.equals(api.userId())) return false;
+        closeOfferRoute();
+        showDocuments();
+        return true;
     }
     @Override public void onPause() { visible = false; main.removeCallbacks(poll); super.onPause(); }
     @Override public void onDestroy() { revision++; main.removeCallbacksAndMessages(null); closeOfferRoute(); clearRoute(); worker.shutdownNow(); super.onDestroy(); }
