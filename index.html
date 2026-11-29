@@ -3458,6 +3458,19 @@ async function loadDriverExpiryAlerts(){
  const rows=(Array.isArray(data)?data:[]).flatMap(p=>(p.documents||[]).map(d=>({...d,name:p.full_name||'Fletero'}))).sort((a,b)=>a.days_remaining-b.days_remaining);
  const expired=rows.filter(d=>d.days_remaining<0).length,urgent=rows.filter(d=>d.days_remaining>=0&&d.days_remaining<=7).length;
  const heading=document.createElement('h3');heading.textContent='Alertas documentales';box.append(heading);
+ const mailButton=document.createElement('button');mailButton.className='btn light';mailButton.textContent='Enviar correo de prueba';
+ const mailStatus=document.createElement('p');mailStatus.setAttribute('aria-live','polite');box.append(mailButton,mailStatus);
+ mailButton.onclick=async()=>{
+  if(IS_FLETYA_PRODUCTION_HOST||logoutPending||activeSessionRole!=='admin'||revision!==sessionRevision)return;
+  mailButton.disabled=true;mailStatus.textContent='Enviando…';
+  try{
+   const {data,error}=await supabaseClient.functions.invoke('fletya-admin-mail-test',{body:{}});
+   if(revision!==sessionRevision||logoutPending)return;
+   mailStatus.textContent=!error&&data?.accepted?'Correo aceptado por Resend. Revisa tu bandeja de entrada.':'No se pudo enviar el correo. Revisa la configuración o los registros de PRUEBAS.';
+  }catch(e){if(revision===sessionRevision&&!logoutPending)mailStatus.textContent='Error de conexión durante el envío.';}
+  finally{mailButton.disabled=false;}
+ };
+
  const summary=document.createElement('p');summary.textContent=rows.length?expired+' vencidos · '+urgent+' vencen en 7 días o menos · '+(rows.length-expired-urgent)+' vencen en 8 a 30 días':'No hay vencimientos registrados en los próximos 30 días.';box.append(summary);
  badge.hidden=!rows.length;badge.textContent=rows.length?' ('+rows.length+')':'';badge.style.color=expired||urgent?'#dc2626':'#b45309';badge.style.fontWeight='700';
  const filters=document.createElement('div');filters.className='row';const results=document.createElement('div');box.append(filters,results);
