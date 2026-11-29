@@ -394,6 +394,11 @@ public final class MainActivity extends Activity {
         showAddress(box, "Entrega: ", job.optString("destination"));
         text(box, job.optString("service_type", "Flete") + " · " + vehicleLabel(job.optString("vehicle_type")), 15, false);
         text(box, job.optString("distance_km", "—") + " km · Ayudantes: " + job.optInt("helpers"), 15, false);
+        if ("PRUEBAS".equals(BuildConfig.ENVIRONMENT)) {
+            String description = job.isNull("description") ? "" : job.optString("description", "").trim();
+            text(box, "Mercancía", 15, true);
+            text(box, description.isEmpty() ? "Sin descripción registrada" : description, 15, false);
+        }
         NumberFormat money = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("es-MX"));
         text(box, money.format(job.optDouble("price", 0)) + " MXN", 24, true).setTextColor(appearance.accent());
         if ("cash".equals(job.optString("payment_method"))) {
