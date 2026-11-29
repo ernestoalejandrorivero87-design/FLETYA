@@ -1,0 +1,6 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <queries><intent><action android:name="android.media.action.IMAGE_CAPTURE"/></intent></queries>
+    <application>
+        <provider android:name="app.fletya.driver.DocumentCaptureProvider" android:authorities="${applicationId}.documentcapture" android:exported="false" android:grantUriPermissions="true"/>
+    </application>
+</manifest>
