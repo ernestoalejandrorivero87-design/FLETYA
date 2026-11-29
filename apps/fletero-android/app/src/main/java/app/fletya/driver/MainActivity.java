@@ -181,6 +181,7 @@ public final class MainActivity extends Activity {
             stopService(new Intent(this, TrackingService.class)); PushManager.disableLocally(this); active = null; loginScreen();
         }
         message.setText(value);
+        if("documents".equals(screen))new AlertDialog.Builder(appearance.context()).setTitle("No se pudo enviar el documento").setMessage(value).setPositiveButton("Aceptar",null).show();
     }
     private void registrationScreen() {
         screen="register";shell();
@@ -771,7 +772,11 @@ public final class MainActivity extends Activity {
         }
         if(request!=831)return;
         String kind=documentKind,expiry=documentExpiry,owner=documentOwner;documentKind=null;documentExpiry=null;documentOwner=null;
-        if(result!=RESULT_OK||data==null||data.getData()==null||kind==null||!api.userId().equals(owner)||!"documents".equals(screen))return;
+        if(result!=RESULT_OK)return;
+        if(data==null||data.getData()==null||kind==null||!api.signedIn()||!api.userId().equals(owner)||!"documents".equals(screen)||busy){
+            new AlertDialog.Builder(appearance.context()).setTitle("No se adjuntó el documento").setMessage("No se pudo recuperar la selección. Vuelve a elegir el archivo desde Mi documentación.").setPositiveButton("Aceptar",null).show();
+            return;
+        }
         Uri uri=data.getData();
         task(()->{
             String mime=getContentResolver().getType(uri);
@@ -783,7 +788,8 @@ public final class MainActivity extends Activity {
                 api.uploadDocument(kind,mime,out.toByteArray(),expiry,new HttpTransport());
             }
             return api.myDocuments();
-        },docs->{renderDocuments(docs);message.setText("Documento enviado a revisión.");});
+        },docs->{renderDocuments(docs);message.setText("Documento enviado a revisión.");new AlertDialog.Builder(appearance.context()).setTitle("Documento enviado").setMessage("Tu documento fue enviado a revisión.").setPositiveButton("Aceptar",null).show();});
+        message.setText("Enviando documento…");
     }
     private void profile() {
         task(api::profile, profile -> {
