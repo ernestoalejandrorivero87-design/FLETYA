@@ -48,7 +48,7 @@ public final class MainActivity extends Activity {
     }
     @Override public void onResume() {
         super.onResume(); visible = true;
-        if (!openDocumentNotice(getIntent()) && api.signedIn() && !"profile".equals(screen)) refresh();
+        if (!openDocumentNotice(getIntent()) && api.signedIn() && !"profile".equals(screen) && !"documents".equals(screen)) refresh();
         main.postDelayed(poll, 10_000);
     }
     @Override protected void onNewIntent(Intent intent) {
@@ -687,6 +687,38 @@ public final class MainActivity extends Activity {
         }else launchDocument(kind,null);
     }
     private void launchDocument(String kind,String expiry){
+        new AlertDialog.Builder(appearance.context()).setTitle("Añadir documento")
+            .setItems(new String[]{kind.equals("portrait")?"Tomar selfie":"Tomar fotografía","Adjuntar archivo"},(dialog,which)->{
+                if(which==0) captureDocument(kind,expiry); else pickDocument(kind,expiry);
+            }).show();
+    }
+    private Uri captureUri;
+    private java.io.File captureFile;
+    private void captureDocument(String kind,String expiry){
+        documentKind=kind;documentExpiry=expiry;documentOwner=api.userId();
+        try {
+            java.io.File dir=new java.io.File(getCacheDir(),"document-capture");
+            if(!dir.exists()&&!dir.mkdirs())throw new java.io.IOException();
+            captureFile=new java.io.File(dir,java.util.UUID.randomUUID()+".jpg");
+            if(!captureFile.createNewFile())throw new java.io.IOException();
+            captureUri=Uri.parse("content://"+getPackageName()+".documentcapture/"+captureFile.getName());
+            Intent intent=new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE);
+            intent.putExtra(android.provider.MediaStore.EXTRA_OUTPUT,captureUri);
+            intent.setClipData(ClipData.newRawUri("Fotografía",captureUri));
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            if("portrait".equals(kind)){
+                intent.putExtra("android.intent.extras.CAMERA_FACING",1);
+                intent.putExtra("android.intent.extra.USE_FRONT_CAMERA",true);
+            }
+            startActivityForResult(intent,832);
+        }catch(Exception e){clearCapture();message.setText("No se pudo abrir la cámara. Puedes adjuntar un archivo.");}
+    }
+    private void clearCapture(){
+        if(captureUri!=null)revokeUriPermission(captureUri,Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        if(captureFile!=null)captureFile.delete();
+        captureUri=null;captureFile=null;
+    }
+    private void pickDocument(String kind,String expiry){
         documentKind=kind;documentExpiry=expiry;documentOwner=api.userId();
         Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);intent.addCategory(Intent.CATEGORY_OPENABLE);intent.setType("*/*");
         intent.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"image/jpeg","image/png","application/pdf"});
@@ -694,6 +726,28 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
+        if(request==832){
+            String kind=documentKind,expiry=documentExpiry,owner=documentOwner;
+            if(result!=RESULT_OK||captureFile==null||kind==null||!api.signedIn()||!api.userId().equals(owner)||!"documents".equals(screen)){clearCapture();return;}
+            revokeUriPermission(captureUri,Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            if(captureFile.length()==0||captureFile.length()>10485760){clearCapture();message.setText("Fotografía vacía o superior a 10 MB. Intenta nuevamente.");return;}
+            android.graphics.BitmapFactory.Options options=new android.graphics.BitmapFactory.Options();
+            options.inJustDecodeBounds=true;
+            android.graphics.BitmapFactory.decodeFile(captureFile.getPath(),options);
+            options.inSampleSize=1;
+            while(Math.max(options.outWidth,options.outHeight)/options.inSampleSize>1600)options.inSampleSize*=2;
+            options.inJustDecodeBounds=false;
+            android.graphics.Bitmap preview=android.graphics.BitmapFactory.decodeFile(captureFile.getPath(),options);
+            if(preview==null){clearCapture();message.setText("No se pudo leer la fotografía.");return;}
+            ImageView image=new ImageView(appearance.context());image.setImageBitmap(preview);image.setAdjustViewBounds(true);image.setMaxHeight(dp(420));
+            new AlertDialog.Builder(appearance.context()).setTitle("Comprueba que la fotografía sea legible").setView(image)
+                .setPositiveButton("Enviar",(d,w)->{
+                    java.io.File file=captureFile;captureFile=null;captureUri=null;
+                    task(()->{try{if(!api.userId().equals(owner))throw new SecurityException();api.uploadDocument(kind,"image/jpeg",java.nio.file.Files.readAllBytes(file.toPath()),expiry,new HttpTransport());return api.myDocuments();}finally{file.delete();}},docs->{renderDocuments(docs);message.setText("Fotografía enviada a revisión.");});
+                }).setNeutralButton("Repetir",(d,w)->{clearCapture();captureDocument(kind,expiry);})
+                .setNegativeButton("Cancelar",(d,w)->clearCapture()).setOnCancelListener(d->clearCapture()).show();
+            return;
+        }
         if(request!=831)return;
         String kind=documentKind,expiry=documentExpiry,owner=documentOwner;documentKind=null;documentExpiry=null;documentOwner=null;
         if(result!=RESULT_OK||data==null||data.getData()==null||kind==null||!api.userId().equals(owner)||!"documents".equals(screen))return;
