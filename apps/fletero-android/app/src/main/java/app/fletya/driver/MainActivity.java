@@ -650,20 +650,20 @@ public final class MainActivity extends Activity {
     }
     private void renderDocuments(JSONArray docs) {
         screen="documents"; shell();
-        String[] kinds={"portrait","license","vehicle","registration","mobility_permit"};
-        String[] labels={"Fotografía personal","Licencia de conducir","Fotografía del vehículo","Tarjeta de circulación","Permiso de movilidad"};
+        String[] kinds={"portrait","license","license_back","vehicle","registration","mobility_permit"};
+        String[] labels={"Fotografía personal","Licencia de conducir · Frente","Licencia de conducir · Reverso","Fotografía del vehículo","Tarjeta de circulación · Frente","Permiso de IMOVEQROO"};
         java.util.Map<String,JSONObject> latest=new java.util.HashMap<>();
         for(int i=0;i<docs.length();i++){JSONObject d=docs.optJSONObject(i);if(d!=null)latest.put(d.optString("document_type"),d);}
         int approved=0;
-        for(int i=0;i<4;i++){JSONObject d=latest.get(kinds[i]);if(d!=null&&d.optBoolean("effective_approved",false))approved++;}
+        for(int i=0;i<5;i++){JSONObject d=latest.get(kinds[i]);if(d!=null&&d.optBoolean("effective_approved",false))approved++;}
         LinearLayout summary=card("Mi documentación");
-        text(summary,approved+" de 4 documentos obligatorios aprobados",16,true);
+        text(summary,approved+" de 5 fotografías obligatorias aprobadas",16,true);
         ProgressBar progress=new ProgressBar(appearance.context(),null,android.R.attr.progressBarStyleHorizontal);
-        progress.setMax(4);progress.setProgress(approved);summary.addView(progress);
+        progress.setMax(5);progress.setProgress(approved);summary.addView(progress);
         text(summary,"Tus archivos son privados. Solo tú y Administración pueden consultarlos.",14,false);
         for(int i=0;i<kinds.length;i++){
             final String kind=kinds[i];JSONObject d=latest.get(kind);
-            LinearLayout box=card(labels[i]);text(box,i==4?"Según corresponda":"Obligatorio",14,false);
+            LinearLayout box=card(labels[i]);text(box,i==5?"Según corresponda":"Obligatorio",14,false);
             String state=d==null?"":d.optString("review_state");
             boolean expired=d!=null&&documentExpired(d);
             text(box,expired?"Vencido":switch(state){case "approved"->"Aprobado";case "in_review"->"En revisión";case "rejected"->"Rechazado";default->"Sin adjuntar";},16,true);
