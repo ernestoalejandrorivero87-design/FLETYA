@@ -230,7 +230,7 @@ public final class MainActivity extends Activity {
         button(box,"Olvidé mi contraseña",this::recoveryScreen);
         button(box, "Abrir FLETYA web", () -> open("https://fletya.vercel.app"));
     }
-    private record Panel(JSONObject profile, JSONArray active, JSONArray offers) {}
+    private record Panel(JSONObject profile, JSONArray active, JSONArray offers, JSONArray expired) {}
     private void refresh() {
         if (busy || !visible || requestingNotices || !api.signedIn()) return;
         if ("history".equals(screen)) { history(); return; }
@@ -238,7 +238,15 @@ public final class MainActivity extends Activity {
         task(() -> {
             JSONObject profile = api.profile();
             JSONArray jobs = "approved".equals(profile.optString("driver_status","approved")) ? api.activeJobs() : new JSONArray();
-            return new Panel(profile, jobs, jobs.length() == 0 && "approved".equals(profile.optString("driver_status","approved")) ? api.offers() : new JSONArray());
+            JSONArray expired = new JSONArray();
+            if ("PRUEBAS".equals(BuildConfig.ENVIRONMENT) && "approved".equals(profile.optString("driver_status","approved"))) {
+                JSONArray docs = api.myDocuments();
+                for (int i=0;i<docs.length();i++) {
+                    JSONObject d=docs.getJSONObject(i);
+                    if (!d.isNull("effective_expires_on") && java.time.LocalDate.parse(d.getString("effective_expires_on")).isBefore(java.time.LocalDate.now(java.time.ZoneId.of("America/Cancun")))) expired.put(d);
+                }
+            }
+            return new Panel(profile, jobs, jobs.length() == 0 && expired.length()==0 && "approved".equals(profile.optString("driver_status","approved")) ? api.offers() : new JSONArray(), expired);
         }, panel -> {
             if (!visible) return;
             if (offerRouteDialog != null && !containsOffer(panel.offers(), previewedOfferId)) closeOfferRoute();
@@ -260,6 +268,16 @@ public final class MainActivity extends Activity {
                 stopService(new Intent(this, TrackingService.class));
                 text(card("Revisión necesaria"), "Hay más de un servicio activo. Contacta con administración antes de continuar.", 16, false);
                 return;
+            }
+            if (panel.expired().length()>0) {
+                LinearLayout warning=card("Documentación vencida");
+                text(warning,"No puedes aceptar nuevos servicios hasta renovar tu documentación. Puedes finalizar tu servicio actual.",16,true);
+                for(int i=0;i<panel.expired().length();i++){
+                    JSONObject d=panel.expired().getJSONObject(i);
+                    String label=switch(d.optString("document_type")){case "license"->"Licencia de conducir";case "registration"->"Tarjeta de circulación";case "mobility_permit"->"Permiso de IMOVEQROO";default->"Documento";};
+                    text(warning,label+" · Vigencia: "+d.optString("effective_expires_on"),15,false);
+                }
+                button(warning,"Renovar documentación",this::showDocuments);
             }
             if (active != null) {
                 JSONObject job = active;
@@ -301,6 +319,7 @@ public final class MainActivity extends Activity {
             } else {
                 clearRoute();
                 stopService(new Intent(this, TrackingService.class));
+                if(panel.expired().length()>0){button(root,"Actualizar panel",this::refresh);message.setText("");return;}
                 LinearLayout box = card("Solicitudes disponibles");
                 if (panel.offers().length() == 0) text(box, "No hay nuevas solicitudes disponibles.", 16, false);
                 for (int i = 0; i < panel.offers().length(); i++) {
