@@ -782,13 +782,46 @@ public final class MainActivity extends Activity {
             String mime=getContentResolver().getType(uri);
             if(mime==null||!java.util.Set.of("image/jpeg","image/png","application/pdf").contains(mime))throw new DriverApi.Failure(400,"Selecciona JPG, PNG o PDF.");
             if(mime.startsWith("image/")){
-                android.graphics.ImageDecoder.Source source=android.graphics.ImageDecoder.createSource(getContentResolver(),uri);
-                android.graphics.Bitmap bitmap=android.graphics.ImageDecoder.decodeBitmap(source,(decoder,info,src)->{
-                    decoder.setAllocator(android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE);
-                    int w=info.getSize().getWidth(),h=info.getSize().getHeight();
-                    double scale=Math.min(1.0,3000.0/Math.max(w,h));
-                    decoder.setTargetSize(Math.max(1,(int)(w*scale)),Math.max(1,(int)(h*scale)));
-                });
+                android.graphics.Bitmap bitmap;
+                if(android.os.Build.VERSION.SDK_INT>=28){
+                    android.graphics.ImageDecoder.Source source=android.graphics.ImageDecoder.createSource(getContentResolver(),uri);
+                    bitmap=android.graphics.ImageDecoder.decodeBitmap(source,(decoder,info,src)->{
+                        decoder.setAllocator(android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE);
+                        int w=info.getSize().getWidth(),h=info.getSize().getHeight();
+                        double scale=Math.min(1.0,3000.0/Math.max(w,h));
+                        decoder.setTargetSize(Math.max(1,(int)(w*scale)),Math.max(1,(int)(h*scale)));
+                    });
+                }else{
+                    android.graphics.BitmapFactory.Options options=new android.graphics.BitmapFactory.Options();
+                    options.inJustDecodeBounds=true;
+                    try(java.io.InputStream in=getContentResolver().openInputStream(uri)){
+                        android.graphics.BitmapFactory.decodeStream(in,null,options);
+                    }
+                    options.inSampleSize=1;
+                    while(Math.max(options.outWidth,options.outHeight)/options.inSampleSize>3000)options.inSampleSize*=2;
+                    options.inJustDecodeBounds=false;
+                    try(java.io.InputStream in=getContentResolver().openInputStream(uri)){
+                        bitmap=android.graphics.BitmapFactory.decodeStream(in,null,options);
+                    }
+                    if(bitmap==null)throw new DriverApi.Failure(400,"No se pudo leer la fotografía.");
+                    try(java.io.InputStream in=getContentResolver().openInputStream(uri)){
+                        android.media.ExifInterface exif=new android.media.ExifInterface(in);
+                        android.graphics.Matrix matrix=new android.graphics.Matrix();
+                        switch(exif.getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION,1)){
+                            case 2: matrix.setScale(-1,1);break;
+                            case 3: matrix.setRotate(180);break;
+                            case 4: matrix.setScale(1,-1);break;
+                            case 5: matrix.setRotate(90);matrix.postScale(-1,1);break;
+                            case 6: matrix.setRotate(90);break;
+                            case 7: matrix.setRotate(-90);matrix.postScale(-1,1);break;
+                            case 8: matrix.setRotate(-90);break;
+                        }
+                        if(!matrix.isIdentity()){
+                            android.graphics.Bitmap rotated=android.graphics.Bitmap.createBitmap(bitmap,0,0,bitmap.getWidth(),bitmap.getHeight(),matrix,true);
+                            if(rotated!=bitmap){bitmap.recycle();bitmap=rotated;}
+                        }
+                    }catch(java.io.IOException ignored){}
+                }
                 try(java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()){
                     int quality=92;
                     do{
